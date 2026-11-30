@@ -1,4 +1,4 @@
-{ config, pkgs, inputs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 {
   imports = [ ./nvim.nix ];
@@ -164,6 +164,52 @@
     # ~/.claude/CLAUDE.md（すべてのプロジェクトに効く指示）
     context = ./claude/CLAUDE.md;
   };
+
+  # enabledPlugins は有効にするだけで、プラグインを入れはしない。
+  # switch のたびに、まだ入っていないプラグインを claude plugin install で入れる。
+  # install は settings.json を書き換えようとし、Nix store へのリンクのままだと失敗するので、
+  # その間だけ書き込めるコピーに差し替え、終わったらリンクに戻す (中身の変更は捨てる)
+  home.activation.claudePlugins =
+    let
+      enabledPlugins = lib.attrNames (
+        lib.filterAttrs (_: enabled: enabled) config.programs.claude-code.settings.enabledPlugins
+      );
+    in
+    lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      claudeBin=/opt/homebrew/bin/claude
+      claudeSettings="$HOME/.claude/settings.json"
+      installedPlugins="$HOME/.claude/plugins/installed_plugins.json"
+
+      missingPlugins=()
+      for plugin in ${lib.escapeShellArgs enabledPlugins}; do
+        if [ ! -f "$installedPlugins" ] \
+          || ! ${pkgs.jq}/bin/jq -e --arg p "$plugin" \
+            '(.plugins[$p] // []) | any(.scope == "user")' "$installedPlugins" >/dev/null; then
+          missingPlugins+=("$plugin")
+        fi
+      done
+
+      if [ ''${#missingPlugins[@]} -gt 0 ]; then
+        if [ ! -x "$claudeBin" ]; then
+          warnEcho "claude が見つからないので、プラグインを入れられない: ''${missingPlugins[*]}"
+        else
+          settingsTarget=$(readlink "$claudeSettings" || true)
+          if [ -n "$settingsTarget" ]; then
+            run rm -f "$claudeSettings"
+            run install -m 644 "$settingsTarget" "$claudeSettings"
+          fi
+          for plugin in "''${missingPlugins[@]}"; do
+            # 手元のマーケットプレイスの一覧が古いと見つからないので、先に更新する
+            run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin marketplace update "''${plugin#*@}" >/dev/null 2>&1 || true
+            run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin install "$plugin" \
+              || warnEcho "プラグイン $plugin を入れられなかった。claude を一度起動してから switch し直す"
+          done
+          if [ -n "$settingsTarget" ]; then
+            run ln -sfn "$settingsTarget" "$claudeSettings"
+          fi
+        fi
+      fi
+    '';
 
   programs.ssh = {
     enable = true;
