@@ -130,6 +130,10 @@
       };
       enabledPlugins = {
         "vercel@claude-plugins-official" = true;
+        # Sentry 公式のプラグイン (getsentry/plugin-claude)。Sentry MCP が入っていて、
+        # 初回に /mcp から OAuth でログインする。programs.claude-code.mcpServers は
+        # package = null だと使えない (claude をラップして渡す仕組みのため) ので、プラグインで入れる
+        "sentry@claude-plugins-official" = true;
         "backstage@onlive" = true;
       };
       # 応答が英語になったら、ターンの終わりに日本語で書き直させる (minorun365/claude-code-japanese-guard)。
