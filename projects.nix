@@ -9,6 +9,7 @@ let
     "Desktop/projects/chorkaichan/agent-cats" = "git@github.com:chorkaichan/agent-cats.git";
     "Desktop/projects/chorkaichan/choral-lib" = "git@github.com:chorkaichan/choral-lib.git";
     "Desktop/projects/chorkaichan/chorkaichan.github.io" = "git@github.com:chorkaichan/chorkaichan.github.io.git";
+    "Desktop/projects/musicolare/acappellabo-strapi" = "git@github.com:musicolare/acappellabo-strapi.git";
     "Desktop/projects/musicolare/ifcm-website" = "git@github.com:musicolare/ifcm-website.git";
     "Desktop/projects/musicolare/musicolare-homepage" = "git@github.com:musicolare/musicolare-homepage.git";
     "Desktop/projects/SOL/ntt-cid-frontend" = "git@github.com:AncarInsight/ancar-insight-frontend.git";
