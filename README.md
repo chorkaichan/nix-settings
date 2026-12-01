@@ -66,3 +66,9 @@ After the first successful run, apply changes with:
 ```sh
 sudo darwin-rebuild switch --flake ~/.config/home-manager
 ```
+
+## Project repositories
+
+`projects.nix` lists the repositories to work on, as paths relative to the home directory and their clone URLs. Every `darwin-rebuild switch` clones the ones that are missing, so each Mac has the same projects at the same paths. Existing folders are left untouched (no pull, no remote changes). A failed clone prints a warning and does not stop the switch.
+
+To add a project, add a line to `projects` in `projects.nix` and run `darwin-rebuild switch`. The agent-cats cats (`apps/daemon/houses/<house>.json` in agent-cats) point their `cwd` at these paths.
