@@ -166,14 +166,19 @@
   };
 
   # enabledPlugins は有効にするだけで、プラグインを入れはしない。
-  # switch のたびに、まだ入っていないプラグインを claude plugin install で入れる。
-  # install は settings.json を書き換えようとし、Nix store へのリンクのままだと失敗するので、
+  # switch のたびに、まだ入っていないプラグインを claude plugin install で入れ、
+  # updatedPlugins に挙げたプラグインは claude plugin update で最新に上げる。
+  # install と update は settings.json を書き換えようとし、Nix store へのリンクのままだと失敗するので、
   # その間だけ書き込めるコピーに差し替え、終わったらリンクに戻す (中身の変更は捨てる)
   home.activation.claudePlugins =
     let
       enabledPlugins = lib.attrNames (
         lib.filterAttrs (_: enabled: enabled) config.programs.claude-code.settings.enabledPlugins
       );
+      # 社内のプラグインは7日待たずに最新を使う。onlive のマーケットプレイスを Nix で
+      # コミットに固定しないのは、soundonlive/workspace の .claude/settings.json が
+      # 同じ名前で github のソースを宣言していて、ディレクトリのソースと食い違うため
+      updatedPlugins = [ "backstage@onlive" ];
     in
     lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       claudeBin=/opt/homebrew/bin/claude
@@ -189,9 +194,17 @@
         fi
       done
 
-      if [ ''${#missingPlugins[@]} -gt 0 ]; then
+      outdatedPlugins=()
+      for plugin in ${lib.escapeShellArgs updatedPlugins}; do
+        case " ''${missingPlugins[*]} " in
+          *" $plugin "*) ;;
+          *) outdatedPlugins+=("$plugin") ;;
+        esac
+      done
+
+      if [ ''${#missingPlugins[@]} -gt 0 ] || [ ''${#outdatedPlugins[@]} -gt 0 ]; then
         if [ ! -x "$claudeBin" ]; then
-          warnEcho "claude が見つからないので、プラグインを入れられない: ''${missingPlugins[*]}"
+          warnEcho "claude が見つからないので、プラグインを入れられない: ''${missingPlugins[*]} ''${outdatedPlugins[*]}"
         else
           settingsTarget=$(readlink "$claudeSettings" || true)
           if [ -n "$settingsTarget" ]; then
@@ -203,6 +216,11 @@
             run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin marketplace update "''${plugin#*@}" >/dev/null 2>&1 || true
             run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin install "$plugin" \
               || warnEcho "プラグイン $plugin を入れられなかった。claude を一度起動してから switch し直す"
+          done
+          for plugin in "''${outdatedPlugins[@]}"; do
+            run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin marketplace update "''${plugin#*@}" >/dev/null 2>&1 || true
+            run env -u CLAUDE_CONFIG_DIR "$claudeBin" plugin update --scope user "$plugin" \
+              || warnEcho "プラグイン $plugin を更新できなかった"
           done
           if [ -n "$settingsTarget" ]; then
             run ln -sfn "$settingsTarget" "$claudeSettings"
